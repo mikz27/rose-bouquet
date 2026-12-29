@@ -173,7 +173,6 @@ el.onpointermove=e=>{if(!drag)return;
 el.onpointerup=e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)born=performance.now();drag=null};
 el.onpointercancel=()=>drag=null;
 (function loop(){
-  if(!drag)bouquet.rotation.y+=speed;
   cam.position.set(0,dist*Math.sin(tilt),dist*Math.cos(tilt)); cam.lookAt(0,-.1,0);
   grow(performance.now());
   renderer.render(scene,cam); requestAnimationFrame(loop);
