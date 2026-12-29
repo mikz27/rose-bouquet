@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Flower</title>
+<title>Rotating rose bouquet</title>
 <meta name="claude:search" content="A realistic 3D bouquet of pink and cream roses with eucalyptus, white paper edged in pink and a ribbon bow, standing on a marble-white table against sage green. It turns on its own and can be dragged around.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden}
@@ -82,11 +82,11 @@ function stem(end){
   m.castShadow=true; bouquet.add(m); return curve;
 }
 
-const colors=['#e8498f','#f49ab5','#f8bac6','#f6e6cc','#ea6da3','#f7a9b4'];
+const colors=['#e8498f','#d3202f','#a875d8','#ffad7a','#ffd34d','#f49ab5','#f6e6cc'];
 for(let i=0;i<38;i++){
   const y=1-(i+.5)/38*.95, r=Math.sqrt(1-y*y), q=i*2.39996;
   const d=V(r*Math.cos(q),y+.15,r*Math.sin(q)+.25).normalize();
-  rose(V(d.x*.95,d.y*.8,d.z*.75),d,colors[(i*5+(i>>2))%6],.88+R()*.28);
+  rose(V(d.x*.95,d.y*.8,d.z*.75),d,colors[(i*3+(i>>3))%colors.length],.88+R()*.28);
 }
 for(let i=0;i<26;i++){
   const q=i*2.39996, tall=i>=18;
@@ -101,6 +101,26 @@ for(let i=0;i<26;i++){
 for(let i=0;i<150;i++){
   const d=V(R()-.5,R()*.55,R()-.5).normalize();
   leaf(V(d.x*.65,d.y*.55,d.z*.55),d,.32,.11,'#2f5a32','#5c8a48');
+}
+
+// Everything built so far (roses, stems, leaves) will grow
+const plants=bouquet.children.map(o=>({o,home:o.position.clone(),
+  rose:o.type==='Group',
+  delay:o.type==='Group'?1.6+R()*2:o.geometry.type==='TubeGeometry'?R()*.6:.8+R()*1.4}));
+const tie=V(0,-1,0), ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+let born=performance.now();
+function grow(now){
+  const time=speed?(now-born)/1000:99;
+  for(const p of plants){
+    const s=Math.max(.001,ease((time-p.delay)/1.8));
+    p.o.scale.setScalar(s);
+    // Move out from the ribbon while growing
+    p.o.position.copy(tie).lerp(p.home.lengthSq()?p.home:V(0,0,0),s);
+    if(p.rose){
+      const open=ease((time-p.delay-1)/2.8);
+      p.o.children.forEach(m=>m.scale.set(.3+.7*open,1.35-.35*open,.3+.7*open));
+    }
+  }
 }
 
 // Two layers of folded paper, taller at the back
@@ -143,15 +163,19 @@ function size(){
 }
 addEventListener('resize',size); size();
 const el=renderer.domElement;
-el.onpointerdown=e=>{drag=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)};
+let start;
+el.onpointerdown=e=>{drag=[e.clientX,e.clientY];start=drag;el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{if(!drag)return;
   bouquet.rotation.y+=(e.clientX-drag[0])*.01;
   tilt=Math.max(0,Math.min(.9,tilt+(e.clientY-drag[1])*.006));
   drag=[e.clientX,e.clientY]};
-el.onpointerup=el.onpointercancel=()=>drag=null;
+// A tap (not a drag) replays the growing
+el.onpointerup=e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])<6)born=performance.now();drag=null};
+el.onpointercancel=()=>drag=null;
 (function loop(){
   if(!drag)bouquet.rotation.y+=speed;
   cam.position.set(0,dist*Math.sin(tilt),dist*Math.cos(tilt)); cam.lookAt(0,-.1,0);
+  grow(performance.now());
   renderer.render(scene,cam); requestAnimationFrame(loop);
 })();
 </script>
